@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from prompts import *
-from functions.call_function import available_functions
+from functions.call_function import available_functions, call_function
 
 
 def main():
@@ -24,14 +24,24 @@ def main():
 
     if not response.usage_metadata:
         raise RuntimeError("Failed API request, can't access the token value")
+
+    if response.function_calls:
+        function_results = []
+        for func_call in response.function_calls:
+            function_call_result = call_function(func_call)
+            if not function_call_result.parts:
+                raise Exception
+            if function_call_result.parts[0].function_response == None:
+                raise Exception
+            if function_call_result.parts[0].function_response.response == None:
+                raise Exception
+            function_results.append(function_call_result.parts[0])
+            if args.verbose:
+                print(f"-> {function_call_result.parts[0].function_response.response}")
+
     if args.verbose:
-        print(f"User prompt: {args.user_prompt}\nPrompt tokens: {response.usage_metadata.prompt_token_count}\nResponse tokens: {response.usage_metadata.candidates_token_count}\nResponse:\n{response.text}")
-    else:
-        if response.function_calls != None:
-            for func_call in response.function_calls:
-                 print(f"Calling function: {func_call.name}({func_call.args})")
-        else:
-            print(f"Response:\n{response.text}")
+        print(f"User prompt: {args.user_prompt}\nPrompt tokens: {response.usage_metadata.prompt_token_count}\nResponse tokens: {response.usage_metadata.candidates_token_count}")
+   
 
 
 if __name__ == "__main__": 
